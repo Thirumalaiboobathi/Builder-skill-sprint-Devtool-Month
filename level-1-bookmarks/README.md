@@ -1,63 +1,58 @@
-# AWS Blocks App (React)
+# Personal Bookmark Manager
 
-Real-time todo app with React, authentication, per-user data isolation, and live sync across tabs.
+Level 1 track for the AWS UG Madurai — DevTool Month sprint
+(June 2026). Private per-user bookmark manager built on
+[`@aws-blocks/blocks`](https://www.npmjs.com/package/@aws-blocks/blocks).
 
 ## Demo
 
-Watch the walkthrough for this build in the shared submissions folder:
+Walkthrough video is in the shared submissions folder:
 
-**All AWS UG Madurai — DevTool Month demo videos (shared folder):**
-https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing
+**https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing**
 
-The video for this project shows the required verification-matrix
-flow end-to-end against `npm run dev`, with no AWS credentials.
+## What it does
 
-## Getting Started
+A signed-in user can create, list, and delete bookmarks. Every
+bookmark record is scoped to its owner: user A can never see or
+delete user B's records, enforced server-side (not by hiding UI).
 
-```bash
-npm run dev          # Start dev server + React frontend
-npm run test:e2e     # Run API tests
-npm run sandbox      # Deploy to AWS sandbox
+## Blocks used
+
+| Block | Why |
+| ----------------- | ----------------------------------------------------------- |
+| AuthBasic | Username/password signup, signin, sessions |
+| DistributedTable | Bookmark records, keyed on `(userId, bookmarkId)` |
+| Scope | Application boundary |
+| ApiNamespace | Typed methods imported directly by the frontend |
+
+## Ownership guarantees
+
+- Every protected API method starts with `auth.requireAuth(context)`
+- `userId` is derived from the authenticated session, never trusted
+  from the browser
+- `deleteBookmark(bookmarkId)` composes the delete key as
+  `{ userId, bookmarkId }` server-side — so knowing another user's
+  bookmark ID does not let you delete it
+
+## Run locally
+
+```powershell
+cd level-1-bookmarks
+npm install
+npm run dev
 ```
 
-Open http://localhost:3000 after `npm run dev`. The dev server serves the React frontend and the backend (`/aws-blocks/*`) from a single origin, so browser-navigation auth flows (e.g. OIDC redirects) work locally.
+Open http://localhost:3000. Sign up two separate users in a normal
+window and an incognito window to confirm the ownership boundary.
 
-## Project Structure
+Test suite:
 
-| Path | Purpose |
-|------|---------|
-| `aws-blocks/index.ts` | Backend: auth, data model, API, real-time channels |
-| `src/App.tsx` | Frontend: React todo UI with live updates |
-| `src/main.tsx` | React entry point |
-| `test/e2e.test.ts` | Tests: auth, CRUD, conflicts, real-time |
+```powershell
+npm run typecheck
+npm run test:e2e
+```
 
-## What's Included
+## Data reset
 
-- **AuthBasic** — sign up / sign in / sign out with JWT sessions
-- **DistributedTable** — todos stored in DynamoDB with Zod schema validation
-- **Optimistic locking** — `version` field + `ifFieldEquals` prevents lost updates
-- **Realtime** — todo changes broadcast to all connected tabs via WebSocket
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Backend + React dev server on a single origin (http://localhost:3000) |
-| `npm run test:e2e` | Test API via direct imports |
-| `npm run typecheck` | TypeScript type checking |
-| `npm run sandbox` | Deploy backend to AWS, serve frontend locally |
-| `npm run deploy` | Full production deploy |
-
-## Stack naming
-
-Your CloudFormation stack names are derived from the `stackId` in `.blocks/config.json` — generated at scaffold time from your project name plus a random suffix (e.g., `my-app-a3x9kf`). Production deploys as `<stackId>-prod` and sandbox as `<stackId>-<username>-<random>`, where the sandbox identifier is per-machine and stored in `.blocks-sandbox/sandbox-id.txt` (gitignored). This lets multiple developers share a testing account without colliding.
-
-To change the stack name, edit `stackId` in `.blocks/config.json`. For dynamic naming logic, modify `aws-blocks/index.cdk.ts` directly.
-
-## For Agents
-
-Full Building Block documentation: `node_modules/@aws-blocks/blocks/README.md`
-
-**Do not use local files or in-memory storage** — use Building Blocks for all data persistence and cloud abstractions (they mock locally and deploy to AWS automatically).
-
-Start in `aws-blocks/index.ts` (backend) and `src/App.tsx` (frontend). Test via `npm run test:e2e`. The API transport (JSON-RPC) is auto-generated and intentionally invisible — do not curl endpoints directly. Testing is best done through the e2e tests which use the same typed client as the frontend.
+Local mock state persists at `.bb-data/` between restarts. Delete
+that folder to reset users and bookmarks.

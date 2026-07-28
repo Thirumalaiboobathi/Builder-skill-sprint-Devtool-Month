@@ -1,63 +1,107 @@
-# AWS Blocks App (React)
+# MCP Server Health Registry
 
-Real-time todo app with React, authentication, per-user data isolation, and live sync across tabs.
+Open Project for the AWS UG Madurai — DevTool Month sprint
+(June 2026). Public health registry for MCP (Model Context
+Protocol) servers. Owners register their MCP server, a scheduled
+probe records uptime and detects the "silent failure" pattern
+(HTTP 200 with `isError: true` in the JSON-RPC body), and a public
+realtime status board shows current state. Owners can triage
+incidents with a rate-limited AI assistant grounded in runbooks
+and probe history.
 
 ## Demo
 
-Watch the walkthrough for this build in the shared submissions folder:
+Walkthrough video is in the shared submissions folder:
 
-**All AWS UG Madurai — DevTool Month demo videos (shared folder):**
-https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing
+**https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing**
 
-The video for this project shows the required verification-matrix
-flow end-to-end against `npm run dev`, with no AWS credentials.
+## Why this exists
 
-## Getting Started
+The MCP ecosystem has no public health signal. MCP servers can
+return HTTP 200 with a JSON-RPC error body — a silent failure that
+generic HTTP monitors count as success. This registry probes
+registered servers every minute, detects the silent-failure
+pattern, and publishes a public board plus an owner-only AI
+triage assistant.
 
-```bash
-npm run dev          # Start dev server + React frontend
-npm run test:e2e     # Run API tests
-npm run sandbox      # Deploy to AWS sandbox
+Companion tools: [`opentel-mcp`](https://www.npmjs.com/package/opentel-mcp)
+(OpenTelemetry instrumentation for the same pattern) and
+`mcp-pulse` (Telegram-based health notifier).
+
+## Blocks used
+
+| Block | Why |
+| ----------------- | ---------------------------------------------------------------- |
+| AuthCognito | Owner group; public reads do not require auth |
+| DistributedTable | Servers, probes (time series), latest snapshot, rate limits |
+| CronJob | `rate(1 minute)` probe sweep across all registered servers |
+| Realtime | Public status board channel + owner-only triage channels |
+| KnowledgeBase | Runbook corpus over `./knowledge/*.md` |
+| Agent | Incident triage with `searchRunbooks` + `fetchRecentProbes` |
+| Logger, Metrics | Structured events + paired metric-emission markers |
+
+## Trust tiers
+
+| Anyone (no auth) | Authenticated `owner` group |
+| ------------------------- | ------------------------------- |
+| listAllServers | registerServer |
+| getLatestSnapshot | listMyServers |
+| joinBoard (WebSocket) | deleteMyServer |
+| | createTriageConversation |
+| | sendTriageMessage |
+| | getTriageChannel |
+
+Public reads return servers WITHOUT `ownerId`. Every owner method
+calls `auth.requireRole(context, 'owner')` on the backend.
+
+## Silent-failure detection
+
+The probe classifies each response into `up | degraded | down`
+and specifically catches HTTP 200 with `isError: true` in the
+body — the pattern `opentel-mcp` exists for. See
+`aws-blocks/index.ts` for the full classifier.
+
+## Idempotent probe pipeline
+
+CronJob handlers can run more than once (EventBridge Scheduler
+delivers at-least-once in production). Probe rows are keyed with
+`probeRun = event.scheduledTime` and inserted with
+`ifNotExists: true`. A duplicate tick for the same scheduled minute
+throws `ConditionalCheckFailed`, which the handler catches and
+silently skips — the earlier row is durable.
+
+## Rate limiter
+
+3 triage messages per 5 minutes per user, composed from a
+DistributedTable. Same conditional-write pattern as Level 2 and
+Level 3. Rate-limit rejection happens BEFORE the Agent is invoked.
+
+## Seed the local owner fixture
+
+```powershell
+cd mcp-health-registry
+npx tsx scripts/seed-owner.ts
 ```
 
-Open http://localhost:3000 after `npm run dev`. The dev server serves the React frontend and the backend (`/aws-blocks/*`) from a single origin, so browser-navigation auth flows (e.g. OIDC redirects) work locally.
+Creates `demo-owner` (password `Demo1234!`) and adds it to the
+`owner` group. Idempotent. Sign in with the username `demo-owner`
+(not the email attribute). Restart the dev server after seeding —
+the AuthCognito local mock caches state at boot.
 
-## Project Structure
+## Run locally
 
-| Path | Purpose |
-|------|---------|
-| `aws-blocks/index.ts` | Backend: auth, data model, API, real-time channels |
-| `src/App.tsx` | Frontend: React todo UI with live updates |
-| `src/main.tsx` | React entry point |
-| `test/e2e.test.ts` | Tests: auth, CRUD, conflicts, real-time |
+```powershell
+npm install
+npx tsx scripts/seed-owner.ts
+npm run dev
+```
 
-## What's Included
+Open http://localhost:3000. The status board is public — no
+sign-in required. Sign in as `demo-owner` to register servers or
+use the triage chat.
 
-- **AuthBasic** — sign up / sign in / sign out with JWT sessions
-- **DistributedTable** — todos stored in DynamoDB with Zod schema validation
-- **Optimistic locking** — `version` field + `ifFieldEquals` prevents lost updates
-- **Realtime** — todo changes broadcast to all connected tabs via WebSocket
+## Data reset
 
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Backend + React dev server on a single origin (http://localhost:3000) |
-| `npm run test:e2e` | Test API via direct imports |
-| `npm run typecheck` | TypeScript type checking |
-| `npm run sandbox` | Deploy backend to AWS, serve frontend locally |
-| `npm run deploy` | Full production deploy |
-
-## Stack naming
-
-Your CloudFormation stack names are derived from the `stackId` in `.blocks/config.json` — generated at scaffold time from your project name plus a random suffix (e.g., `my-app-a3x9kf`). Production deploys as `<stackId>-prod` and sandbox as `<stackId>-<username>-<random>`, where the sandbox identifier is per-machine and stored in `.blocks-sandbox/sandbox-id.txt` (gitignored). This lets multiple developers share a testing account without colliding.
-
-To change the stack name, edit `stackId` in `.blocks/config.json`. For dynamic naming logic, modify `aws-blocks/index.cdk.ts` directly.
-
-## For Agents
-
-Full Building Block documentation: `node_modules/@aws-blocks/blocks/README.md`
-
-**Do not use local files or in-memory storage** — use Building Blocks for all data persistence and cloud abstractions (they mock locally and deploy to AWS automatically).
-
-Start in `aws-blocks/index.ts` (backend) and `src/App.tsx` (frontend). Test via `npm run test:e2e`. The API transport (JSON-RPC) is auto-generated and intentionally invisible — do not curl endpoints directly. Testing is best done through the e2e tests which use the same typed client as the frontend.
+`.bb-data/` holds servers, probes, latest snapshots, rate-limit
+windows, and auth state. Delete to reset. Re-run
+`scripts/seed-owner.ts` to restore the demo owner.

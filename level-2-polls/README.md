@@ -1,63 +1,73 @@
-# AWS Blocks App (React)
+# Live Polls
 
-Real-time todo app with React, authentication, per-user data isolation, and live sync across tabs.
+Level 2 track for the AWS UG Madurai — DevTool Month sprint
+(June 2026). Realtime multi-user poll app on
+[`@aws-blocks/blocks`](https://www.npmjs.com/package/@aws-blocks/blocks).
 
 ## Demo
 
-Watch the walkthrough for this build in the shared submissions folder:
+Walkthrough video is in the shared submissions folder:
 
-**All AWS UG Madurai — DevTool Month demo videos (shared folder):**
-https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing
+**https://drive.google.com/drive/folders/1NGSGSowGD2VaY-U_5YbiDrSdT8UazAAX?usp=sharing**
 
-The video for this project shows the required verification-matrix
-flow end-to-end against `npm run dev`, with no AWS credentials.
+## What it does
 
-## Getting Started
+Any signed-in user creates a poll (question, 2–6 options, close
+time). Signed-in users vote once per poll; live tallies update in
+every connected client within about a second. Closed polls reject
+new votes.
 
-```bash
-npm run dev          # Start dev server + React frontend
-npm run test:e2e     # Run API tests
-npm run sandbox      # Deploy to AWS sandbox
+## Blocks used
+
+| Block | Why |
+| ------------------ | ------------------------------------------------------ |
+| AuthBasic | Poll creators + voters |
+| DistributedTable | Polls, votes, results snapshots |
+| Realtime | Live tally updates per poll |
+| CronJob | Auto-close polls at their configured `closesAt` time |
+
+## Concurrency guarantee — the one-vote-per-user algorithm
+
+Two calls from the same user racing to vote must produce exactly
+one accepted vote and one rejection with the tally reflecting a
+single count. The algorithm that guarantees this:
+
+1. Authenticate the caller; capture server-side `votedAt`
+2. Load the poll; reject if missing, closed, or past `closesAt`
+3. Validate `optionId` belongs to this poll
+4. Reserve the vote: `votes.put(record, { ifNotExists: true })`
+5. On `ConditionalCheckFailed`, return `already-voted` (do NOT
+   publish a tally)
+6. Re-read the poll; if it closed at or before `votedAt`,
+   conditionally delete this exact reservation and reject
+7. Increment poll revision with `ifFieldEquals: { revision }`,
+   bounded retry with jitter
+8. Compute and publish canonical tally tagged with the successful
+   revision
+
+Verified with two truly-concurrent `Promise.all` votes from the
+same user via raw JSON-RPC with independent cookie jars: exactly
+one accepted, tally counted once.
+
+## Run locally
+
+```powershell
+cd level-2-polls
+npm install
+npm run dev
 ```
 
-Open http://localhost:3000 after `npm run dev`. The dev server serves the React frontend and the backend (`/aws-blocks/*`) from a single origin, so browser-navigation auth flows (e.g. OIDC redirects) work locally.
+Open http://localhost:3000. Sign up in a normal window and an
+incognito window. Create a poll with a close time ~3 minutes out
+so the CronJob sweep fires during the demo.
 
-## Project Structure
+Test suite (22 e2e tests including concurrency and CronJob
+verification):
 
-| Path | Purpose |
-|------|---------|
-| `aws-blocks/index.ts` | Backend: auth, data model, API, real-time channels |
-| `src/App.tsx` | Frontend: React todo UI with live updates |
-| `src/main.tsx` | React entry point |
-| `test/e2e.test.ts` | Tests: auth, CRUD, conflicts, real-time |
+```powershell
+npm run test:e2e
+```
 
-## What's Included
+## Data reset
 
-- **AuthBasic** — sign up / sign in / sign out with JWT sessions
-- **DistributedTable** — todos stored in DynamoDB with Zod schema validation
-- **Optimistic locking** — `version` field + `ifFieldEquals` prevents lost updates
-- **Realtime** — todo changes broadcast to all connected tabs via WebSocket
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Backend + React dev server on a single origin (http://localhost:3000) |
-| `npm run test:e2e` | Test API via direct imports |
-| `npm run typecheck` | TypeScript type checking |
-| `npm run sandbox` | Deploy backend to AWS, serve frontend locally |
-| `npm run deploy` | Full production deploy |
-
-## Stack naming
-
-Your CloudFormation stack names are derived from the `stackId` in `.blocks/config.json` — generated at scaffold time from your project name plus a random suffix (e.g., `my-app-a3x9kf`). Production deploys as `<stackId>-prod` and sandbox as `<stackId>-<username>-<random>`, where the sandbox identifier is per-machine and stored in `.blocks-sandbox/sandbox-id.txt` (gitignored). This lets multiple developers share a testing account without colliding.
-
-To change the stack name, edit `stackId` in `.blocks/config.json`. For dynamic naming logic, modify `aws-blocks/index.cdk.ts` directly.
-
-## For Agents
-
-Full Building Block documentation: `node_modules/@aws-blocks/blocks/README.md`
-
-**Do not use local files or in-memory storage** — use Building Blocks for all data persistence and cloud abstractions (they mock locally and deploy to AWS automatically).
-
-Start in `aws-blocks/index.ts` (backend) and `src/App.tsx` (frontend). Test via `npm run test:e2e`. The API transport (JSON-RPC) is auto-generated and intentionally invisible — do not curl endpoints directly. Testing is best done through the e2e tests which use the same typed client as the frontend.
+`.bb-data/` holds polls, votes, and session state. Delete to reset.
