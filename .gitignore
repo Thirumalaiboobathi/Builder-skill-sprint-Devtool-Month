@@ -1,0 +1,13 @@
+@"
+# Child projects have their own repos
+level-1-bookmarks/
+level-2-polls/
+level-3-helpdesk/
+mcp-health-registry/
+
+# Local artifacts
+node_modules/
+.bb-data/
+.DS_Store
+*.log
+"@ | Out-File -FilePath .gitignore -Encoding utf8
