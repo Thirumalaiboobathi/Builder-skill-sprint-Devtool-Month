@@ -1,0 +1,227 @@
+/* ─── Board header ────────────────────────────────────────────────────── */
+.board-header {
+  margin-bottom: var(--space-5);
+}
+.board-header-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.board-title {
+  font-weight: 600;
+  font-size: var(--text-2xl);
+  color: var(--text-hi);
+  margin: 0;
+}
+.board-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-low);
+  white-space: nowrap;
+}
+.board-subtitle {
+  color: var(--text-mid);
+  font-size: var(--text-sm);
+  margin: var(--space-2) 0 0;
+}
+
+/* ─── Summary strip ───────────────────────────────────────────────────── */
+.summary-strip {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+.summary-card {
+  flex: 1 1 200px;
+  background: var(--ink-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.summary-card-label {
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+  color: var(--text-low);
+  letter-spacing: 0.08em;
+}
+.summary-card-value {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: var(--text-2xl);
+}
+.summary-card-value--up {
+  color: var(--status-up);
+}
+.summary-card-value--degraded {
+  color: var(--status-degraded);
+}
+.summary-card-value--down {
+  color: var(--status-down);
+}
+.summary-card-value--neutral {
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+}
+.summary-card-note {
+  font-size: var(--text-xs);
+  color: var(--text-low);
+}
+
+/* ─── Server list ─────────────────────────────────────────────────────── */
+.server-list {
+  background: var(--ink-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.server-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 90px 90px;
+  align-items: center;
+  gap: var(--space-3);
+  height: 56px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.server-row:last-child {
+  border-bottom: none;
+}
+.server-row:hover {
+  background: var(--ink-2);
+}
+
+/* New server appearing (initial load or a fresh registration picked up
+   via a canonical reload). */
+@keyframes row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.server-row--entering {
+  animation: row-enter var(--dur-med) var(--ease-out);
+}
+
+/* A server disappearing (deleted, picked up on reconnect/reload). Height is
+   fixed at 56px so max-height can animate to 0 without layout jumping. */
+@keyframes row-exit {
+  from {
+    opacity: 1;
+    max-height: 56px;
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+  }
+}
+.server-row--exiting {
+  animation: row-exit var(--dur-fast) var(--ease-out) forwards;
+  overflow: hidden;
+}
+
+/* Same status, fresh probe — a quiet accent glow that says "this just
+   updated" without implying anything changed. */
+@keyframes row-refresh-glow {
+  0% {
+    box-shadow: inset 0 -2px 0 0 var(--accent);
+    background: var(--accent-glow);
+  }
+  100% {
+    box-shadow: inset 0 -2px 0 0 transparent;
+    background: transparent;
+  }
+}
+.server-row--refreshed {
+  animation: row-refresh-glow var(--dur-pulse) var(--ease-out);
+}
+
+/* Status actually changed — the moment users care about most. Pairs with
+   StatusPill's own transitioning flash. */
+@keyframes row-status-glow {
+  0% {
+    background: var(--ink-3);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.server-row--status-changed {
+  animation: row-status-glow var(--dur-slow) var(--ease-out);
+}
+.server-row-main {
+  min-width: 0;
+}
+.server-row-name {
+  font-weight: 500;
+  color: var(--text-hi);
+  font-size: var(--text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.server-row-endpoint {
+  font-size: var(--text-xs);
+  color: var(--text-low);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.server-row-fails {
+  font-size: var(--text-sm);
+  text-align: right;
+}
+.server-row-fails--zero {
+  color: var(--text-low);
+}
+.server-row-fails--mid {
+  color: var(--text-mid);
+}
+.server-row-fails--high {
+  color: var(--status-down);
+}
+.server-row-time {
+  font-size: var(--text-xs);
+  color: var(--text-low);
+  text-align: right;
+}
+
+/* ─── Empty state ─────────────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+}
+.empty-state-icon {
+  color: var(--text-low);
+}
+.empty-state-title {
+  color: var(--text-hi);
+  font-size: var(--text-lg);
+  margin: 0;
+}
+.empty-state-subtitle {
+  color: var(--text-mid);
+  font-size: var(--text-sm);
+  margin: 0;
+}

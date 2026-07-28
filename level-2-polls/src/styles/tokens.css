@@ -1,0 +1,255 @@
+/**
+ * Design tokens — the single source of truth for the "election night
+ * broadcast desk" aesthetic. Every component references these custom
+ * properties; no magic hex/px values in component CSS.
+ */
+:root {
+  /* ── Color: deep ink surfaces + one hot accent ───────────────────────── */
+  --ink-0: #0b0e14;   /* page background */
+  --ink-1: #10141d;   /* elevated surface — cards, panels */
+  --ink-2: #161b26;   /* further-elevated — active row, modal */
+  --hairline: #232a38; /* 1px borders instead of drop shadows */
+
+  --text-hi: #eef1f6;    /* primary text */
+  --text-mid: #9aa4b2;   /* secondary / meta text */
+  --text-low: #5b6472;   /* disabled / placeholder text */
+
+  --accent: #ffb020;                        /* warm amber — live state, leader */
+  --accent-dim: #7a5a1f;                     /* accent at rest / quiet borders */
+  --accent-glow: rgba(255, 176, 32, 0.35);   /* pulse / glow alpha wash */
+  --accent-glow-soft: rgba(255, 176, 32, 0.14);
+
+  --danger: #ff6b6b;      /* rejected vote, inline errors */
+  --danger-glow: rgba(255, 107, 107, 0.3);
+  --neutral-bar: #2a3040; /* non-leading result bars */
+  --closed-bar: #363c48;  /* desaturated bar color once a poll closes */
+
+  /* ── Spacing scale (~1.5x ratio) — generous vertical rhythm ──────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 20px;
+  --space-5: 32px;
+  --space-6: 52px;
+  --space-7: 84px;
+
+  /* ── Type scale (major third, 1.25) ───────────────────────────────────── */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.9rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.9531rem;
+  --text-2xl: 2.4414rem;   /* poll question */
+  --text-3xl: 3.0518rem;
+
+  /* ── Motion: named easings + durations ────────────────────────────────── */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* result bar growth */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);        /* count-up, fades */
+  --ease-linear: linear;                            /* ticking countdown */
+
+  --dur-bar: 450ms;
+  --dur-count: 400ms;
+  --dur-pulse: 900ms;
+  --dur-breathe: 3200ms;    /* slow leading-option edge */
+  --dur-connection: 2000ms; /* live-dot pulse loop */
+  --dur-shake: 300ms;
+  --dur-close: 600ms;
+
+  --radius: 3px; /* hairline-first design — corners stay near-square */
+}
+
+/*
+ * Reduced motion: collapse every duration to effectively instant. This
+ * covers CSS `transition`/`animation` consumers directly. Hand-rolled
+ * rAF loops (count-up, breathing edge, spring retargeting) can't be
+ * stopped by a custom property alone, so components additionally read
+ * `matchMedia('(prefers-reduced-motion: reduce)')` in JS (see
+ * src/lib/motion.ts, added in M6) and skip straight to the final value —
+ * this block is the CSS half of that contract.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-bar: 1ms;
+    --dur-count: 1ms;
+    --dur-pulse: 1ms;
+    --dur-breathe: 1ms;
+    --dur-connection: 1ms;
+    --dur-shake: 1ms;
+    --dur-close: 1ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ink-0);
+  color: var(--text-hi);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--ink-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent-dim);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+button.btn-accent {
+  background: var(--accent);
+  color: var(--ink-0);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+button.btn-accent:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+input {
+  outline: none;
+}
+input:focus-visible {
+  border-color: var(--accent-dim) !important;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────────────── */
+
+/* Animation 3: brief accent glow decay on the bar whose count just changed. */
+@keyframes bar-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-glow); }
+  30% { box-shadow: 0 0 0 6px var(--accent-glow-soft); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 176, 32, 0); }
+}
+
+/* Animation 4: slow continuous breathing edge on the leading option. */
+@keyframes leader-breathe {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent-dim); }
+  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 14px 0 var(--accent-glow-soft); }
+}
+
+/* Animation 5: radiating connection ring, connected (slow) / reconnecting (fast) share this keyframe at different durations. */
+@keyframes connection-ring {
+  0% { transform: scale(0.8); opacity: 0.6; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+/* Animation 6: rejection shake — small amplitude, 3 oscillations. */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-6px); }
+  30% { transform: translateX(5px); }
+  45% { transform: translateX(-4px); }
+  60% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+  90% { transform: translateX(1px); }
+}
+
+/* ── Animation utility classes ────────────────────────────────────────── */
+
+.anim-bar-pulse {
+  animation: bar-pulse var(--dur-pulse) var(--ease-out);
+}
+
+.anim-leader-breathe {
+  animation: leader-breathe var(--dur-breathe) ease-in-out infinite;
+}
+
+.anim-shake {
+  animation: shake var(--dur-shake) var(--ease-out);
+}
+
+.connection-ring {
+  animation: connection-ring var(--dur-connection) var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bar-pulse,
+  .anim-leader-breathe,
+  .anim-shake,
+  .connection-ring {
+    animation: none !important;
+  }
+}
+
+/* ── Vendor auth component overrides ──────────────────────────────────────
+ * AccountMenuBar / Authenticator (from @aws-blocks/blocks/ui) render plain
+ * DOM with their own inline styles. We don't own that markup, so these
+ * rules use `!important` (which *does* still win over a plain, non-!important
+ * inline style) scoped to wrapper classes we control, to pull the vendor
+ * chrome into the ink/amber palette instead of leaving it as a stray light
+ * widget on a dark page. */
+/* Descendant (not `>`) selectors throughout this block on purpose: both
+ * AccountMenuBar and Authenticator wrap their actually-styled element
+ * (the one with its own inline background/border) inside an extra
+ * unstyled container div, so a direct-child selector one level too
+ * shallow silently misses it. */
+.account-bar-wrap div {
+  background: var(--ink-1) !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  font-family: var(--font-ui) !important;
+}
+.account-bar-wrap span {
+  color: var(--text-mid) !important;
+}
+.account-bar-wrap button,
+.authenticator-wrap button {
+  background: transparent !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--text-hi) !important;
+  border-radius: var(--radius) !important;
+  cursor: pointer;
+}
+.account-bar-wrap button:hover,
+.authenticator-wrap button:hover {
+  border-color: var(--accent-dim) !important;
+}
+.authenticator-wrap div {
+  background: var(--ink-1) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: var(--radius) !important;
+  color: var(--text-hi) !important;
+}
+.authenticator-wrap h3 {
+  color: var(--text-hi) !important;
+  font-family: var(--font-ui) !important;
+}
+.authenticator-wrap input {
+  background: var(--ink-0) !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--text-hi) !important;
+  border-radius: var(--radius) !important;
+}

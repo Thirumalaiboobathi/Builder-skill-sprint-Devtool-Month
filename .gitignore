@@ -1,13 +1,21 @@
-@"
-# Child projects have their own repos
-level-1-bookmarks/
-level-2-polls/
-level-3-helpdesk/
-mcp-health-registry/
-
-# Local artifacts
+# Local mock state and build artifacts
 node_modules/
 .bb-data/
+dist/
+build/
 .DS_Store
 *.log
-"@ | Out-File -FilePath .gitignore -Encoding utf8
+
+# Playwright scratch dirs (only if they somehow ended up inside the tree)
+scratchpad/
+pw-check/
+ui-verify/
+
+# OS + editor cruft
+Thumbs.db
+.vscode/
+.idea/
+
+# Env files
+.env
+.env.local

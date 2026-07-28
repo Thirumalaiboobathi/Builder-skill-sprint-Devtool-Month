@@ -1,0 +1,15 @@
+dd4e917 (HEAD -> master) docs: add demo video links to READMEs
+e332b25 feat: motion and state transitions
+3cfc85a feat: owner dashboard + triage
+4a682a9 feat: status board redesign
+b14e47e feat: top bar + auth modal
+b9f92cd feat: UI primitives
+6f71b7d chore: design tokens
+0f30aa0 docs: open project completion + verification
+f641cd3 fix: status board picks up servers registered after initial page load
+b1eb8af feat: observability + reset flow
+4af52aa feat: AI incident triage with KB + rate limiter
+f52d217 feat: public realtime status board
+2031e0c feat: cronjob health probes + latest snapshot table
+6858bc4 feat: server registry with owner-gated writes
+4131616 chore: scaffold + auth + owner seed
