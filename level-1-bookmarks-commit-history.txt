@@ -1,9 +1,0 @@
-No git repository found for level-1-bookmarks.
-
-level-1-bookmarks never had its own .git/ directory during this
-workspace's session — confirmed via Test-Path and directory listing.
-(An earlier `git -C level-1-bookmarks log` attempt appeared to succeed
-but was actually resolving upward to the workspace's own repo, not a
-local one — corrected here.) There is no prior commit history to
-preserve for this project; only its working-tree files are being
-tracked into the workspace repo now.
